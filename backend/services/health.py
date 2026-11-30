@@ -12,6 +12,7 @@ from backend.db.base import utcnow
 from backend.db.models import ModelVersion, Sensor
 from backend.services.analysis import get_catalog
 from backend.services.llm import get_llm_provider
+from intelligence.llm.providers import AVAILABILITY
 
 
 def integrations(db: Session, workspace_id) -> list[dict]:
@@ -23,7 +24,8 @@ def integrations(db: Session, workspace_id) -> list[dict]:
     except Exception as exc:  # noqa: BLE001
         out.append({"name": "Database", "state": "Error", "detail": type(exc).__name__})
     st = get_llm_provider().status()
-    out.append({"name": "LLM provider", "state": st.state, "detail": f"{st.provider} {st.model} {st.detail}".strip()})
+    out.append({"name": "LLM provider", "state": st.state, "availability": AVAILABILITY.get(st.state, "unknown"),
+                "detail": f"{st.provider} {st.model} {st.detail}".strip()})
     out.append({"name": "Embeddings / vector search", "state": "Not Configured",
                 "detail": "Lexical BM25 retrieval fallback in use; pgvector adapter not connected."})
     out.append({"name": "Supabase", "state": "Not Tested" if s.supabase_url else "Not Configured",
