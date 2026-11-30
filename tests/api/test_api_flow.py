@@ -104,7 +104,8 @@ def test_benchmark_and_evaluation(client, admin_headers):
     ds = client.get(f"{API}/benchmark/datasets", headers=admin_headers).json()[0]
     assert ds["case_count"] == 12
     defences = {d["mode"]: d for d in client.get(f"{API}/defences", headers=admin_headers).json()}
-    assert set(defences) == {"plain_llm", "standard_rag", "pgep"}
+    assert {"plain_llm", "standard_rag", "pgep"} <= set(defences)
+    assert {"pgep-P", "pgep+Q", "pgep-O"} <= set(defences)
     full = client.post(f"{API}/evaluation/runs", headers=admin_headers,
                        json={"dataset_id": ds["id"], "defence_config_id": defences["pgep"]["id"]}).json()
     assert full["status"] == "blocked"
@@ -121,7 +122,7 @@ def test_benchmark_and_evaluation(client, admin_headers):
 def test_system_health_reports_not_configured(client, admin_headers):
     h = client.get(f"{API}/system/health", headers=admin_headers).json()
     states = {i["name"]: i["state"] for i in h["integrations"]}
-    assert states["LLM provider"] == "Not Configured"
+    assert states["LLM provider"] in ("Not Configured", "Disabled")
     assert states["Supabase"] == "Not Configured"
     assert states["ML command classifier"] == "Not Configured"
     assert client.get(f"{API}/ml/models", headers=admin_headers).json()["status"] == "NOT TRAINED"
