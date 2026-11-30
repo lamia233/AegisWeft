@@ -40,7 +40,7 @@ def create_app(auto_migrate: bool = True) -> FastAPI:
             run_migrations()
         yield
 
-    app = FastAPI(title="AegisWeft API", version="0.1.0", lifespan=lifespan,
+    app = FastAPI(title="AegisWeft API", version="0.2.0", lifespan=lifespan,
                   docs_url=None if settings.is_production else "/docs")
     app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=False,
                        allow_methods=["GET", "POST", "PATCH", "DELETE"],
