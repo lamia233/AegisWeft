@@ -30,11 +30,17 @@ class Settings(BaseSettings):
     copilot_rate_limit_per_minute: int = 30
 
     # LLM (provider-independent). "disabled" or "openai_compatible".
-    llm_provider: str = "disabled"
+    llm_provider: str = ""
     llm_base_url: str = ""
     llm_api_key: str = ""
     llm_model: str = ""
     llm_timeout_seconds: float = 60.0
+    llm_max_retries: int = 2
+    llm_max_tokens: int = 1024
+    llm_temperature: float = 0.0
+    llm_seed: int | None = None
+    # Some OpenAI-compatible servers reject response_format=json_object; set false for those.
+    llm_json_mode: bool = True
 
     # Embeddings: "disabled" -> lexical retrieval fallback.
     embedding_provider: str = "disabled"
