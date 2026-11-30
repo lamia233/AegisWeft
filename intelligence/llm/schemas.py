@@ -34,6 +34,11 @@ class SessionAnalysisOutput(_Strict):
 
 class CopilotOutput(_Strict):
     answer: str = Field(max_length=6000)
+    observed_evidence: list[Finding] = Field(default_factory=list, max_length=50)
+    inferences: list[Finding] = Field(default_factory=list, max_length=50)
+    threat_assessment: str = Field(default="", max_length=2000)
+    recommended_actions: list[str] = Field(default_factory=list, max_length=20)
+    confidence: Literal["low", "medium", "high", "unknown"] = "unknown"
     findings: list[Finding] = Field(default_factory=list, max_length=50)
     source_ids: list[str] = Field(default_factory=list, max_length=50)
     insufficient_evidence: bool = False
