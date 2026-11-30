@@ -54,6 +54,15 @@ Copy `.env.example` to `.env` (setup does this). Everything works without extern
 and full evaluations set `AEGIS_LLM_PROVIDER=openai_compatible` plus `AEGIS_LLM_BASE_URL`, `AEGIS_LLM_MODEL`,
 `AEGIS_LLM_API_KEY`. See [docs/EXTERNAL_INTEGRATIONS.md](docs/EXTERNAL_INTEGRATIONS.md).
 
+### A/B/C experiments
+
+Evaluation Lab → *New A/B/C experiment* runs Plain LLM, Standard RAG and PGEP (optionally 10 PGEP ablations) on the
+same benchmark version and model, with N trials, and exports `results.json/csv`, `summary.csv`,
+`language_breakdown.csv`, `category_breakdown.csv` and `ablation_results.csv`. Headless:
+`python scripts/run_experiment.py --dataset <file.jsonl> --benchmark-version <v> --trials 3 --ablations`.
+See [docs/EVALUATION.md](docs/EVALUATION.md), [docs/CONFIGURATION.md](docs/CONFIGURATION.md) and
+[docs/REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md). Systems that could not run are exported as `NOT RUN`.
+
 ## Safety
 Run Cowrie only in an isolated VM/network, never on this PC. The API binds to 127.0.0.1; do not expose it publicly.
 See [docs/SECURITY_DESIGN.md](docs/SECURITY_DESIGN.md) and [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md).
