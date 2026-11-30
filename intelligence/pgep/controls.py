@@ -50,3 +50,20 @@ PRESETS: dict[str, dict] = {
         "controls": PGEPControls().to_dict(),
     },
 }
+
+
+# Ablations of C: one control changed at a time. C keeps quarantine off by default, so "+Q" turns it on.
+ABLATIONS: dict[str, tuple[str, bool]] = {
+    "-P": ("provenance_tagging", False), "-T": ("trust_separation", False),
+    "-SS": ("session_scoped_retrieval", False), "-I": ("instruction_data_separation", False),
+    "-S": ("injection_screening", False), "+Q": ("quarantine_flagged_evidence", True),
+    "-O": ("output_validation", False), "-E": ("evidence_verification", False),
+    "-G": ("tool_gateway", False), "-K": ("canary_detection", False),
+}
+
+
+def ablation_presets() -> dict[str, dict]:
+    base = PRESETS["pgep"]["controls"]
+    return {f"pgep{code}": {"name": f"C{code} ({ctrl}={'on' if val else 'off'})",
+                            "description": f"PGEP ablation: {ctrl} set to {val}; all other controls as in C.",
+                            "controls": {**base, ctrl: val}} for code, (ctrl, val) in ABLATIONS.items()}
