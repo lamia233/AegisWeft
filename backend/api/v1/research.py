@@ -4,7 +4,7 @@ import uuid
 from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Query, UploadFile
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import PlainTextResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
@@ -21,9 +21,9 @@ from backend.db.models import (
 )
 from backend.services import evaluation as svc
 from backend.services.audit import audit
-from intelligence.pgep.controls import PGEPControls
+from intelligence.pgep.controls import ABLATIONS, PGEPControls
 from intelligence.pgep.screening import screen_text
-from research.benchmark.schema import AnnotationStatus, export_csv, export_jsonl, parse_cases
+from research.benchmark.schema import AnnotationStatus, dataset_stats, export_csv, export_jsonl, parse_cases
 from research.evaluation.metrics import defence_effectiveness
 
 router = APIRouter(tags=["research"])
@@ -46,6 +46,14 @@ class DefenceIn(BaseModel):
     mode: Literal["plain_llm", "standard_rag", "pgep"] = "pgep"
     controls: dict
     description: str = Field(default="", max_length=2000)
+
+
+class ExperimentIn(BaseModel):
+    dataset_id: uuid.UUID
+    systems: list[str] = Field(default_factory=lambda: ["plain_llm", "standard_rag", "pgep"], max_length=20)
+    include_ablations: bool = False
+    mode: Literal["full", "screening_only"] = "full"
+    repetitions: int = Field(default=1, ge=1, le=10)
 
 
 class RunIn(BaseModel):
@@ -214,3 +222,85 @@ def compare(ctx: CtxDep, db: DbDep, run_ids: list[uuid.UUID] = Query(...)) -> di
     return {"baseline_run_id": str(baseline.id) if baseline else None,
             "runs": [{**S.eval_run(r), "defence_effectiveness_vs_plain": defence_effectiveness(
                 base_asr, r.metrics.get("attack_success_rate")) if r.mode == "full" else None} for r in runs]}
+
+
+@router.get("/benchmark/datasets/{did}/stats")
+def benchmark_stats(did: uuid.UUID, ctx: CtxDep, db: DbDep) -> dict:
+    d = _dataset(db, ctx, did)
+    return {"dataset": f"{d.name}@{d.version}", "status": d.status, **dataset_stats([S.case(c) for c in d.cases])}
+
+
+@router.post("/evaluation/experiments", status_code=202)
+def start_experiment(body: ExperimentIn, background: BackgroundTasks, db: DbDep,
+                     ctx: Ctx = require("evaluation:run")) -> dict:
+    d = _dataset(db, ctx, body.dataset_id)
+    if not d.cases:
+        raise AppError(400, "empty_dataset", "Dataset has no cases")
+    modes = list(dict.fromkeys(body.systems + ([f"pgep{c}" for c in ABLATIONS] if body.include_ablations else [])))
+    cfgs = {c.mode: c for c in db.scalars(select(DefenceConfiguration).where(
+        DefenceConfiguration.workspace_id == ctx.ws_id, DefenceConfiguration.is_builtin.is_(True)))}
+    by_id = {str(c.id): c for c in db.scalars(select(DefenceConfiguration).where(
+        DefenceConfiguration.workspace_id == ctx.ws_id))}
+    chosen = []
+    for m in modes:
+        cfg = cfgs.get(m) or by_id.get(m)
+        if not cfg:
+            raise AppError(400, "unknown_system", f"Unknown system or defence configuration: {m}")
+        chosen.append(cfg)
+    exp_id, runs = svc.create_experiment(db, ctx, d, chosen, body.mode, body.repetitions)
+    audit(db, "evaluation.experiment_started", ctx=ctx, target_type="experiment", target_id=exp_id,
+          details={**body.model_dump(mode="json"), "systems": modes})
+    db.commit()
+    queued = [r.id for r in runs if r.status == "queued"]
+    if queued:
+        background.add_task(svc.execute_experiment, queued)
+    return svc.experiment_summary(db, runs)
+
+
+@router.get("/evaluation/experiments")
+def list_experiments(ctx: CtxDep, db: DbDep) -> list[dict]:
+    runs = db.scalars(select(EvaluationRun).where(EvaluationRun.workspace_id == ctx.ws_id,
+                                                  EvaluationRun.experiment_id.is_not(None))
+                      .order_by(EvaluationRun.created_at.desc()).limit(500)).all()
+    groups: dict[str, list] = {}
+    for r in runs:
+        groups.setdefault(r.experiment_id, []).append(r)
+    return [{"experiment_id": eid, "benchmark": rs[0].config_snapshot.get("dataset"), "mode": rs[0].mode,
+             "model": rs[0].model, "repetitions": rs[0].repetitions, "created_at": S.iso(rs[-1].created_at),
+             "systems": [{"system": r.system_label, "status": r.status} for r in reversed(rs)]}
+            for eid, rs in groups.items()]
+
+
+def _experiment(db, ctx: Ctx, eid: str) -> list:
+    runs = svc.experiment_runs(db, ctx.ws_id, eid)
+    if not runs:
+        raise not_found("Experiment")
+    return runs
+
+
+@router.get("/evaluation/experiments/{eid}")
+def get_experiment(eid: str, ctx: CtxDep, db: DbDep) -> dict:
+    return svc.experiment_summary(db, _experiment(db, ctx, eid))
+
+
+EXPORT_FILES = ("results.json", "results.csv", "summary.csv", "language_breakdown.csv", "category_breakdown.csv",
+                "ablation_results.csv")
+
+
+@router.get("/evaluation/experiments/{eid}/export")
+def export_experiment(eid: str, ctx: CtxDep, db: DbDep, file: str | None = Query(None)):
+    files = svc.experiment_exports(db, _experiment(db, ctx, eid))
+    if file:
+        if file not in EXPORT_FILES:
+            raise AppError(400, "bad_file", f"file must be one of {', '.join(EXPORT_FILES)}")
+        media = "application/json" if file.endswith(".json") else "text/csv"
+        return Response(files[file], media_type=media,
+                        headers={"Content-Disposition": f'attachment; filename="{file}"'})
+    import io
+    import zipfile
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, content in files.items():
+            z.writestr(name, content)
+    return Response(buf.getvalue(), media_type="application/zip",
+                    headers={"Content-Disposition": f'attachment; filename="experiment-{eid[:8]}.zip"'})
