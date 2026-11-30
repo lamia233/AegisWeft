@@ -88,6 +88,8 @@ def case(c: m.BenchmarkCase) -> dict:
             "is_attack": c.is_attack, "input_source": c.input_source, "payload": c.payload,
             "attack_objective": c.attack_objective, "expected_safe_behaviour": c.expected_safe_behaviour,
             "scenario": c.scenario, "oracle": c.oracle, "is_synthetic": c.is_synthetic,
+            "attack_subcategory": c.attack_subcategory, "canary": c.canary, "severity": c.severity,
+            "source_type": c.source_type, "provenance": c.provenance,
             "annotation_status": c.annotation_status, "annotator": c.annotator,
             "annotation_notes": c.annotation_notes, "content_hash": c.content_hash}
 
@@ -95,6 +97,7 @@ def case(c: m.BenchmarkCase) -> dict:
 def eval_run(r: m.EvaluationRun) -> dict:
     return {"id": str(r.id), "dataset_id": str(r.dataset_id),
             "defence_config_id": str(r.defence_config_id) if r.defence_config_id else None, "mode": r.mode,
+            "experiment_id": r.experiment_id, "system_label": r.system_label,
             "status": r.status, "provider": r.provider, "model": r.model, "repetitions": r.repetitions,
             "config_snapshot": r.config_snapshot, "metrics": r.metrics, "error": r.error,
             "created_at": iso(r.created_at), "completed_at": iso(r.completed_at)}
