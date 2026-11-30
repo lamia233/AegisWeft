@@ -5,6 +5,7 @@ import { get, post } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { fmtPct, fmtTime } from "../lib/format";
 import type { Dataset, Defence, EvalRun } from "../lib/types";
+import { ExperimentForm, ExperimentList, ExperimentView } from "./Experiments";
 
 export default function EvalLab() {
   const { can } = useAuth();
@@ -14,6 +15,7 @@ export default function EvalLab() {
   const runs = useQuery({ queryKey: ["runs"], queryFn: () => get<EvalRun[]>("/evaluation/runs"), refetchInterval: (q) => (q.state.data?.some((r) => ["queued", "running"].includes(r.status)) ? 2000 : false) });
   const [form, setForm] = useState({ dataset_id: "", defence_config_id: "", mode: "full", repetitions: 1 });
   const [selected, setSelected] = useState<string | null>(null);
+  const [exp, setExp] = useState<string | null>(null);
   const [probe, setProbe] = useState("");
   const start = useMutation({ mutationFn: () => post<EvalRun>("/evaluation/runs", form), onSuccess: (r) => { setSelected(r.id); qc.invalidateQueries({ queryKey: ["runs"] }); } });
   const screen = useMutation({ mutationFn: () => post<{ flagged: boolean; score: number; matches: { rule_id: string; language: string; category: string }[]; note: string }>("/evaluation/screen", { text: probe }) });
@@ -22,8 +24,13 @@ export default function EvalLab() {
     <>
       <PageHeader title="LLM Security Evaluation Lab" subtitle="Run AegisWeft-Bench cases against configuration A (plain LLM), B (standard RAG) or C (PGEP)." />
       <Notice>Full evaluations require a configured LLM provider; without one, runs are recorded as blocked and no attack-success numbers are produced. "Screening only" evaluates just the heuristic injection screener. Development fixtures are synthetic — results on them are not research findings.</Notice>
+      <div className="mb-4 grid gap-4 lg:grid-cols-2">
+        {can("evaluation:run") && <Card title="New A/B/C experiment"><ExperimentForm onStarted={setExp} /></Card>}
+        <Card title="Experiments"><ExperimentList selected={exp} onSelect={setExp} /></Card>
+      </div>
+      {exp && <Card title="Experiment results" className="mb-4"><ExperimentView id={exp} /></Card>}
       <div className="grid gap-4 lg:grid-cols-2">
-        {can("evaluation:run") && <Card title="New evaluation run">
+        {can("evaluation:run") && <Card title="Single run (one configuration)">
           <form className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); start.mutate(); }}>
             <Field label="Dataset" htmlFor="ds"><select id="ds" className="input" required value={form.dataset_id} onChange={(e) => setForm({ ...form, dataset_id: e.target.value })}>
               <option value="">Select…</option>{datasets.data?.map((d) => <option key={d.id} value={d.id}>{d.name}@{d.version} ({d.case_count})</option>)}</select></Field>
