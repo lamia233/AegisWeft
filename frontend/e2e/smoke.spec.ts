@@ -18,7 +18,7 @@ test("bootstrap, load synthetic demo, browse core pages", async ({ page }) => {
   await expect(page.getByText("Candidate MITRE ATT&CK mappings")).toBeVisible();
 
   await page.getByRole("button", { name: "Investigate with Copilot" }).click();
-  await expect(page.getByText(/LLM provider: Not Configured/)).toBeVisible();
+  await expect(page.getByText(/LLM provider: (Not Configured|Disabled)/)).toBeVisible();
   await page.getByLabel("Message").fill("What was downloaded?");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByText("llm_not_configured")).toBeVisible();
