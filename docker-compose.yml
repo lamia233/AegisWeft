@@ -1,0 +1,14 @@
+# Local container setup (ports bound to 127.0.0.1 only). Not executed on the dev PC: Docker was not installed.
+services:
+  api:
+    build: { context: ., dockerfile: Dockerfile.api }
+    env_file: [.env]
+    environment: { AEGIS_DATA_DIR: /data }
+    volumes: ["aegis-data:/data"]
+    ports: ["127.0.0.1:8000:8000"]
+  web:
+    build: ./frontend
+    depends_on: [api]
+    ports: ["127.0.0.1:5173:80"]
+volumes:
+  aegis-data:

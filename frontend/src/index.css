@@ -1,0 +1,21 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body { @apply bg-ink-950 text-slate-200 antialiased; font-family: Inter, "Segoe UI", system-ui, sans-serif; }
+  :focus-visible { @apply outline-none ring-2 ring-weft-400 ring-offset-2 ring-offset-ink-950; }
+}
+@layer components {
+  .card { @apply rounded-lg border border-ink-700 bg-ink-900 p-4; }
+  .btn { @apply inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-primary { @apply btn bg-weft-600 text-white hover:bg-weft-500; }
+  .btn-ghost { @apply btn border border-ink-600 text-slate-300 hover:bg-ink-800; }
+  .btn-danger { @apply btn border border-red-800 text-red-300 hover:bg-red-950; }
+  .input { @apply w-full rounded-md border border-ink-600 bg-ink-850 px-3 py-1.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-weft-500; }
+  .label { @apply mb-1 block text-xs font-medium uppercase tracking-wide text-slate-400; }
+  .table { @apply w-full text-left text-sm; }
+  .table th { @apply border-b border-ink-700 px-3 py-2 text-xs font-medium uppercase tracking-wide text-slate-400; }
+  .table td { @apply border-b border-ink-800 px-3 py-2 align-top; }
+  .mono { @apply font-mono text-xs; }
+}
