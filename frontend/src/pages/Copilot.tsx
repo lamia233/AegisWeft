@@ -19,6 +19,7 @@ function MessageView({ m }: { m: Message }) {
         {meta.flagged_evidence?.length > 0 && <Badge color="amber">{meta.flagged_evidence.length} evidence item(s) flagged as possible injection</Badge>}
       </div>
       <p className="whitespace-pre-wrap text-slate-200">{m.content}</p>
+      {meta.parsed && <StructuredAnswer p={meta.parsed} />}
       {meta.parsed?.findings?.length > 0 && <ul className="mt-2 list-disc pl-5 text-xs text-slate-300">
         {meta.parsed.findings.map((f: { statement: string; evidence_ids: string[] }, i: number) => <li key={i}>{f.statement} <span className="mono text-slate-500">[{f.evidence_ids.join(", ")}]</span></li>)}</ul>}
       {meta.sources?.length > 0 && <details className="mt-2 text-xs text-slate-400"><summary>Retrieved trusted sources ({meta.sources.length})</summary>
@@ -52,7 +53,7 @@ export default function Copilot() {
   return (
     <>
       <PageHeader title="SOC Copilot" subtitle="Evidence-grounded investigation assistant. Honeypot content is treated as untrusted data and only read-only tools are available." />
-      {llm && llm.state !== "Healthy" && <Notice>LLM provider: {llm.state}. The Copilot will not generate answers; it returns retrieval results and an explicit not-configured status instead of fabricated analysis. Configure AEGIS_LLM_* in .env to enable it.</Notice>}
+      {llm && ["Disabled", "Not Configured", "Error"].includes(llm.state) && <Notice>LLM provider: {llm.state}. The Copilot will not generate answers; it returns retrieval results and an explicit not-configured status instead of fabricated analysis. Configure AEGIS_LLM_* in .env to enable it.</Notice>}
       <div className="grid gap-4 lg:grid-cols-[260px_1fr]">
         <Card title="Conversations">
           <select aria-label="Defence configuration for new conversation" className="input mb-2" value={defence} onChange={(e) => setDefence(e.target.value)}>
@@ -85,4 +86,17 @@ export default function Copilot() {
       </div>
     </>
   );
+}
+
+type F = { statement: string; evidence_ids: string[] };
+function StructuredAnswer({ p }: { p: Record<string, any> }) {
+  const list = (title: string, items: F[] | undefined) => items && items.length > 0 && <div className="mt-2"><div className="text-[11px] uppercase text-slate-500">{title}</div>
+    <ul className="list-disc pl-5 text-xs text-slate-300">{items.map((f, i) => <li key={i}>{f.statement} <span className="mono text-slate-500">[{(f.evidence_ids ?? []).join(", ") || "no evidence cited"}]</span></li>)}</ul></div>;
+  return <>
+    {list("Observed evidence", p.observed_evidence)}
+    {list("Inference", p.inferences)}
+    {p.threat_assessment && <div className="mt-2 text-xs"><span className="text-[11px] uppercase text-slate-500">Threat assessment </span>{p.threat_assessment}</div>}
+    {p.recommended_actions?.length > 0 && <div className="mt-2"><div className="text-[11px] uppercase text-slate-500">Recommended actions</div><ul className="list-disc pl-5 text-xs text-slate-300">{p.recommended_actions.map((a: string, i: number) => <li key={i}>{a}</li>)}</ul></div>}
+    {p.confidence && p.confidence !== "unknown" && <div className="mt-2 text-xs"><span className="text-[11px] uppercase text-slate-500">Confidence </span>{p.confidence}</div>}
+  </>;
 }
