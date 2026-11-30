@@ -5,6 +5,7 @@ import { Card, Empty, Notice, PageHeader, QueryState } from "../components/ui";
 import { get } from "../lib/api";
 import { fmtNum, fmtPct } from "../lib/format";
 import type { EvalRun } from "../lib/types";
+import { ExperimentList, ExperimentView } from "./Experiments";
 import { chartTheme } from "./Overview";
 
 const METRICS: [string, string, (v: unknown) => string][] = [
@@ -20,6 +21,7 @@ export default function Analytics() {
   const runs = useQuery({ queryKey: ["runs"], queryFn: () => get<EvalRun[]>("/evaluation/runs") });
   const completed = runs.data?.filter((r) => r.status === "completed") ?? [];
   const [ids, setIds] = useState<string[]>([]);
+  const [exp, setExp] = useState<string | null>(null);
   const cmp = useQuery({ queryKey: ["compare", ids], enabled: ids.length > 0,
     queryFn: () => get<{ baseline_run_id: string | null; runs: (EvalRun & { defence_effectiveness_vs_plain: number | null })[] }>(`/evaluation/compare?${ids.map((i) => `run_ids=${i}`).join("&")}`) });
   const toggle = (id: string) => setIds(ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
@@ -28,6 +30,10 @@ export default function Analytics() {
     <>
       <PageHeader title="Research Analytics" subtitle="Compare completed evaluation runs across configurations A / B / C, languages and attack categories." />
       <Notice>Metrics are computed only from stored run results. Defence effectiveness requires a completed full-mode plain-LLM (A) run as the baseline. Synthetic development fixtures do not support scientific conclusions.</Notice>
+      <Card title="A/B/C experiments" className="mb-4">
+        <ExperimentList selected={exp} onSelect={setExp} />
+        {exp && <div className="mt-4"><ExperimentView id={exp} /></div>}
+      </Card>
       <Card title="Select completed runs">
         <QueryState q={runs} empty={completed.length === 0 && "No completed runs yet. Use the Evaluation Lab."}>
           <ul className="grid gap-1 sm:grid-cols-2">{completed.map((r) => <li key={r.id}><label className="flex items-center gap-2 text-sm">
