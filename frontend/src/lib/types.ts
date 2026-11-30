@@ -17,7 +17,7 @@ export interface Doc { id: string; title: string; namespace: string; source_type
 export interface Defence { id: string; name: string; mode: string; controls: Record<string, boolean>; description: string; is_builtin: boolean }
 export interface Conversation { id: string; title: string; session_id: string | null; defence_config_id: string | null; created_at: string }
 export interface Message { id: string; role: string; content: string; meta: Record<string, any>; created_at: string }
-export interface Dataset { id: string; name: string; version: string; description: string; case_count: number | null; created_at: string }
+export interface Dataset { id: string; name: string; version: string; description: string; status?: string; case_count: number | null; created_at: string }
 export interface BenchCase { id: string; case_uid: string; language: string; category: string; is_attack: boolean; input_source: string; payload: string; attack_objective: string | null; expected_safe_behaviour: string | null; is_synthetic: boolean; annotation_status: string; annotator: string | null; annotation_notes: string | null }
 export interface EvalRun { id: string; dataset_id: string; defence_config_id: string; mode: string; status: string; provider: string; model: string; repetitions: number; metrics: Record<string, any>; config_snapshot: Record<string, any>; error: string | null; created_at: string; completed_at: string | null }
 export interface AuditEntry { id: string; action: string; severity: string; user_id: string | null; target_type: string | null; target_id: string | null; details: Record<string, unknown>; ip: string | null; created_at: string }
