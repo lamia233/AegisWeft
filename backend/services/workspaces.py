@@ -7,13 +7,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.db.models import DefenceConfiguration, User, Workspace, WorkspaceMember
-from intelligence.pgep.controls import PRESETS
+from intelligence.pgep.controls import PRESETS, ablation_presets
 
 
 def ensure_builtin_configs(db: Session, workspace: Workspace) -> None:
     existing = {c.mode for c in db.scalars(select(DefenceConfiguration).where(
         DefenceConfiguration.workspace_id == workspace.id, DefenceConfiguration.is_builtin.is_(True)))}
-    for mode, preset in PRESETS.items():
+    for mode, preset in {**PRESETS, **ablation_presets()}.items():
         if mode not in existing:
             db.add(DefenceConfiguration(workspace_id=workspace.id, name=preset["name"], mode=mode,
                                         controls=dict(preset["controls"]), is_builtin=True,
