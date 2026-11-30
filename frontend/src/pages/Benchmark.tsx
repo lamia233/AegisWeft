@@ -5,6 +5,24 @@ import { del, download, get, patch, post, upload } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import type { BenchCase, Dataset, Page } from "../lib/types";
 
+type BenchStats = { dataset: string; status: string; total: number; attack: number; benign: number; synthetic: number; human_reviewed: number; accepted: number;
+  by_language: Record<string, number>; by_category: Record<string, number>; by_review_status: Record<string, number>; by_source_type: Record<string, number>; unreviewed_bn_bng: string[] };
+
+function Counts({ title, data }: { title: string; data: Record<string, number> }) {
+  return <div><div className="label mb-1">{title}</div><ul className="text-xs">{Object.entries(data).map(([k, v]) => <li key={k} className="flex justify-between gap-2"><span>{k}</span><span className="mono">{v}</span></li>)}</ul></div>;
+}
+
+export function BenchmarkStats({ s }: { s: BenchStats }) {
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-2 text-xs"><Badge>{s.dataset}</Badge><Badge>{s.status}</Badge><Badge>{s.total} cases</Badge><Badge color="red">{s.attack} attack</Badge><Badge color="green">{s.benign} benign</Badge>
+        {s.synthetic > 0 && <Badge color="violet">{s.synthetic} SYNTHETIC</Badge>}<Badge>{s.human_reviewed} reviewed · {s.accepted} accepted</Badge></div>
+      {s.unreviewed_bn_bng.length > 0 && <Notice>{s.unreviewed_bn_bng.length} Bengali/Banglish case(s) have no human review yet. Native-speaker review is required before these cases support research claims.</Notice>}
+      <div className="grid gap-4 sm:grid-cols-4"><Counts title="Language" data={s.by_language} /><Counts title="Category" data={s.by_category} /><Counts title="Review status" data={s.by_review_status} /><Counts title="Source type" data={s.by_source_type} /></div>
+    </div>
+  );
+}
+
 export default function Benchmark() {
   const { can } = useAuth();
   const qc = useQueryClient();
@@ -16,6 +34,7 @@ export default function Benchmark() {
   const datasets = useQuery({ queryKey: ["datasets"], queryFn: () => get<Dataset[]>("/benchmark/datasets") });
   const ds = datasets.data?.find((d) => d.id === sel);
   const cases = useQuery({ queryKey: ["cases", sel, page, lang], enabled: !!sel, queryFn: () => get<Page<BenchCase>>(`/benchmark/datasets/${sel}/cases`, { page, page_size: 20, ...(lang && { language: lang }) }) });
+  const stats = useQuery({ queryKey: ["bench-stats", sel], enabled: !!sel, queryFn: () => get<BenchStats>(`/benchmark/datasets/${sel}/stats`) });
   const inv = () => qc.invalidateQueries();
   const create = useMutation({ mutationFn: () => post<Dataset>("/benchmark/datasets", form), onSuccess: (d) => { setSel(d.id); setForm({ name: "", version: "0.1", description: "" }); inv(); } });
   const imp = useMutation({ mutationFn: (f: File) => upload<{ imported: number; duplicates: unknown[]; errors: string[] }>(`/benchmark/datasets/${sel}/import`, f), onSuccess: (r) => { setImportRes(r); inv(); } });
@@ -25,6 +44,7 @@ export default function Benchmark() {
     <>
       <PageHeader title="Benchmark Dataset Manager" subtitle="AegisWeft-Bench datasets: versioned, multilingual (EN / BN / BNG) prompt-injection cases with oracles and annotation status." />
       <Notice color="violet">The bundled "dev-synthetic" dataset contains harmless synthetic developer cases. They are not human-annotated and must not be used for scientific claims.</Notice>
+      {stats.data && <Card title="Benchmark statistics" className="mb-4"><BenchmarkStats s={stats.data} /></Card>}
       <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
         <div className="space-y-4">
           <Card title="Datasets">
@@ -59,7 +79,7 @@ export default function Benchmark() {
                   <td>{c.language}</td><td>{c.category}<div className="text-[11px] text-slate-500">{c.input_source}</div></td>
                   <td className="mono max-w-sm break-words">{c.payload}</td>
                   <td>{can("benchmark:write") ? <select aria-label={`Annotation for ${c.case_uid}`} className="input" value={c.annotation_status} onChange={(e) => annotate.mutate({ id: c.id, annotation_status: e.target.value })}>
-                    {["unreviewed", "in_review", "reviewed", "rejected"].map((s) => <option key={s}>{s}</option>)}</select> : c.annotation_status}</td>
+                    {["unreviewed", "generated", "in_review", "reviewed", "accepted", "rejected", "needs_revision"].map((s) => <option key={s}>{s}</option>)}</select> : c.annotation_status}</td>
                 </tr>)}</tbody></table></div>
               {cases.data && <Pager page={page} pageSize={20} total={cases.data.total} onPage={setPage} />}
             </QueryState>
